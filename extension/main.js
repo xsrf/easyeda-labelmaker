@@ -1,5 +1,14 @@
-const extensionId = 'extension-labelmaker-id'.split('-')[1]; // this format is needed to set the Extension ID during install
+const defaultExtensionId = 'extension-labelmaker-id'.split('-')[1]; // String literal "extension-labelmaker-id" parsed by EasyEDA during install via regex
+const extensionId = Object.entries(easyeda.extension.instances).filter(e => e[1].blobURLs && e[1].blobURLs['manifest.json'] == api('getRes',{file:'manifest.json'}))[0][1].id;
 const instance = easyeda.extension.instances[extensionId];
+if(!instance) {
+	$.messager.error(`Label Maker: extension instance "${extensionId}" not found. Please remove the extension and install it again with ALL files selected.`);
+	throw new Error('Label Maker: extension instance not found: ' + extensionId);
+}
+if(!instance.Helper) {
+	$.messager.error('Label Maker: easyeda-helper.js did not load. Please reinstall the extension and make sure easyeda-helper.js, paper-full.min.js, main.js, manifest.json and icon.svg are all selected.');
+	throw new Error('Label Maker: helper missing');
+}
 const manifest = instance.manifest;
 const Helper = instance.Helper; // Helper class declared in easyeda-helper.js
 const createCommand = Helper.createCommand;
@@ -7,6 +16,11 @@ const setConfig = Helper.setConfig;
 const getConfig = Helper.getConfig;
 const paper = instance.paper;
 var opentypeFontCache = new Array();
+
+if(extensionId != defaultExtensionId) {
+	// Display the extensionId in the title to avoid confusion when multiple instances are installed
+	manifest.name = `${manifest.name} (${extensionId})`;
+}
 
 var cmdVisitGithub = createCommand(()=>{ window.open(manifest.homepage,'_blank'); });
 
@@ -368,8 +382,8 @@ function saveNewSettings(name) {
 	var jsonSave = {};	
 	
 	document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select').forEach((el)=>{
-		if ( ('|extension-labelmaker-stored|extension-labelmaker-storedsave|extension-labelmaker-storeddelete|extension-labelmaker-storedupdate|').indexOf('|' + el.id + '|') == -1 ) {
-			var propName = el.id.replace("extension-labelmaker-","");
+		if ( (`|extension-${extensionId}-stored|extension-${extensionId}-storedsave|extension-${extensionId}-storeddelete|extension-${extensionId}-storedupdate|`).indexOf('|' + el.id + '|') == -1 ) {
+			var propName = el.id.replace(`extension-${extensionId}-`,"");
 			jsonSave[propName] = $('#'+el.id).val();
 		}
 
