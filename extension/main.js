@@ -289,6 +289,36 @@ setTimeout(updateFontsCache,1e3); // Files aren't always available right away, s
 /*
 	Functions
 */
+function getFontName(font) {
+	// opentype.js changed the layout of font.names in v1.3.4:
+	// old: names.fullName.en   new: names.windows.fullName.en (+ macintosh/unicode)
+	// EasyEDA ships the new version, so support both.
+	if(!font || !font.names) return null;
+	const n = font.names;
+	const candidates = [
+		n.fullName, n.windows && n.windows.fullName, n.macintosh && n.macintosh.fullName, n.unicode && n.unicode.fullName,
+		n.postScriptName, n.windows && n.windows.postScriptName, n.macintosh && n.macintosh.postScriptName, n.unicode && n.unicode.postScriptName,
+		n.fontFamily, n.windows && n.windows.fontFamily, n.macintosh && n.macintosh.fontFamily, n.unicode && n.unicode.fontFamily,
+	];
+	for(const entry of candidates) {
+		if(!entry || typeof entry != 'object') continue;
+		const langs = Object.keys(entry).filter(l=>entry[l]);
+		if(!langs.length) continue;
+		const lang = langs.includes('en') ? 'en' : langs[0];
+		return String(entry[lang]).replace(/['"&]+/g,'').trim();
+	}
+	return null;
+}
+
+function parseFont(buffer, label) {
+	try {
+		return opentype.parse(buffer);
+	} catch (error) {
+		console.error(`Font "${label}" could not be parsed: ${error}`);
+		return null;
+	}
+}
+
 function removeSelectedSetting() {
 	var dropdown = $(`#extension-${extensionId}-stored`);
 	var dropdownSelectedText = dropdown.find(":selected").text();
@@ -352,14 +382,13 @@ function loadBundledFonts() {
 	// Loads *.ttf fonts that were bundled with the extension into EasyEDAs Fonts database
 	const db = simpleDB("DBEasyEDA", 9, [{exportAPI: 'files', storeName: 'files'},{exportAPI: 'fonts', storeName: 'fonts'}]);
 	db.files.get(`extension-${extensionId}`,(files)=>{
-		files.filter(file=>file.name.toLowerCase().endsWith('.ttf')).forEach(file=>{
-			font = opentype.parse(file.contentArrayBuffer);
-			if(font && font.names.fullName) {
-				let nameLanguages = Object.keys(font.names.fullName);
-				let nameLanguage = nameLanguages.includes('en') ? 'en' : nameLanguages[0];
-				let name = font.names.fullName[nameLanguage];
+		files.filter(file=>/\.(ttf|otf|woff)$/i.test(file.name)).forEach(file=>{
+			const font = parseFont(file.contentArrayBuffer, file.name);
+			const name = getFontName(font);
+			if(name) {
 				db.fonts.put(name,file.contentArrayBuffer);
 				console.log(`Bundled Font "${file.name}" loaded as "${name}"`);
+				setTimeout(()=>{ updateFontsCache(); reloadFontList(); },500);
 			} else {
 				console.error(`Bundled Font "${file.name}" was not parsed correctly!`);
 			}
@@ -371,10 +400,12 @@ function updateFontsCache() {
     const db = simpleDB("DBEasyEDA", 9, [{exportAPI: 'fonts', storeName: 'fonts'}]);
     db.fonts.each((cursor,next)=>{
         if(!opentypeFontCache.map(e=>e.key).includes(cursor.key)) {
-            font = opentype.parse(cursor.value);
-            font.key = cursor.key;
-            font.buffer = cursor.value;
-            opentypeFontCache.push(font);
+            const font = parseFont(cursor.value, cursor.key);
+            if(font) {
+                font.key = cursor.key;
+                font.buffer = cursor.value;
+                opentypeFontCache.push(font);
+            }
         }
         next();
     }); 
@@ -432,6 +463,7 @@ function previewLabel() {
 
 function reloadFontList() {
 	var el = document.querySelector(`#extension-${extensionId}-font`);
+	if(!el) return; // dialog not created yet
 	var selectedFont = el.value || getConfig(el.id);
 	while(e=el.firstChild) el.removeChild(e); // remove all options
 	const fonts = opentypeFontCache.map((f)=>f.key);
@@ -473,7 +505,10 @@ function createLabelPath(options) {
 	
 	// create new empty paper.js project and import this path
 	ppText = new paper.Project();
-	ppText.importSVG(text.toSVG());
+	// toSVG(n) = n decimals: in opentype.js 2.x (shipped by EasyEDA since editor 6.5.57) the
+	// no-argument form defaults to flipY:true, which mirrors the glyphs vertically.
+	// Passing a number keeps the old behaviour and works on both opentype 1.x and 2.x.
+	ppText.importSVG(text.toSVG(4));
 	// all glyphs will get united to one single path (solves lots of clipping/intersection issues)
 	combinedText = ppText.getItems()[0].getItems()[0].unite();
 
