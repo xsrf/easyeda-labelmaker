@@ -15,22 +15,13 @@ EasyEDA Label Maker
 ## How to use it
 After install, a "Label Maker" menu should show up in the PCB editor. Click "Create Label". After setting your options, hit "Place" or press "enter" to place the label on the board. After the label is placed, the input text is focused again. Just hit "enter" again to place the same label or type anything to change the label text.
 
-Labels are placed to the currently active pcb layer.
+Labels are placed to the currently active pcb layer. You can change the active PCB layer while placing.
 
-## Stored
-This allows you to store a label settings or option (see below) for later recall.
-1) To Store label setting : Click + button, a dialog will open to allow you to provide a name<br/>
-<img src="media/SaveLabel.png" alt="Screenshot of EasyEDAs menu with extension installed"/><br/>Click Save
+### Stored Presets
+Presets allows you to save and load your favourite settings.
+Recall the selected preset using "Load" and save the current settings as the selected or a new preset using "Save".
 
-2) To Recall label settings : Click the dropdown and select your previously saved label.<br/>
-<img src="media/StoredRecall.png" alt="Screenshot of EasyEDAs menu with extension installed"/>
-
-3) To Remove label settings : Select the label from the dropdown (see item 2 above), click the red X Button, a dialog will ask you to confirm removal.<br/>
-<img src="media/OkToRemove.png" alt="Screenshot of EasyEDAs menu with extension installed"/>
-
-**note:
-The stored settings are within the local browser only. <br/>
-An Export / Import function is coming soon (20240415)
+*Note:* Presets are stored within the local browser only.
 
 
 ### Options
@@ -56,11 +47,18 @@ If you want labels of a fixed with, so they lign up nicely, use *width* together
 
 <img src="media/width-align.png" alt="Screenshot of labels with different alignment"/>
 
+### Outline
+If an outline is set, the label text and outline are printed instead of the text being subtracted from the solid label. The outline is growing inwards, so labels with and without outlines have the same size if the other parameters stay the same.
+
+<img src="media/outline.png" alt="Screenshot of labels with and without outline"/>
+
 ### Easy label placing
 The extension is optimized for a fast workflow. After placing, the input is selected again. You can just go "GND" *enter* - *click* to place - "VCC" *enter* - *click* to place - "+5V" *enter* - *click* to place etc...
 
 ### Alignment
 Labels can be aligend, mirrored, distributed using the built in functions of EasyEDA
+
+<img src="media/alignment-tools.png" alt="Screenshot of EasyEDAs built-in alignment tools"/>
 
 ## Limitations
 The labels are generated and placed as SVG graphics. Editing the labels properties afterwards is not possible.
