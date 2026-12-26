@@ -258,6 +258,10 @@ var labeldlg = api('createDialog', {
 				<input type="number" step="0.5" id="extension-${extensionId}-width" value="0" size="4" style="width:6em">
 			</div>
 			<div class="grid">
+				<label for="extension-${extensionId}-outline" class="i18n">Outline [0=off]</label>
+				<input type="number" step="0.1" id="extension-${extensionId}-outline" value="0" size="4" style="width:6em">
+			</div>
+			<div class="grid">
 				<label for="extension-${extensionId}-textalign" class="i18n">Text-Align</label>
 				<select id="extension-${extensionId}-textalign">
 					<option value="left">left</option>
@@ -466,6 +470,7 @@ function getLabelOptions() {
 		fontfamily: $(`#extension-${extensionId}-font`).val(),
 		width: Number($(`#extension-${extensionId}-width`).val()),
 		textalign: $(`#extension-${extensionId}-textalign`).val(),
+		outline: Number($(`#extension-${extensionId}-outline`).val()),
 		padding: {
 			x: Number($(`#extension-${extensionId}-padding-x`).val()),
 			y: Number($(`#extension-${extensionId}-padding-y`).val()),
@@ -664,9 +669,15 @@ function createLabelPath(options) {
 		box.arcTo([ shapeBounds.x_left_in , shapeBounds.y_mid ], [ shapeBounds.x_left_out , shapeBounds.y_top ]);
 	}
 	box.closePath();
-	// Subtract text from outline to create final label
-	label = box.subtract(combinedText);
-	//label.flatten(0.1);
+	
+	if(options.outline > 0) {
+		// Create outline around the shape and unite it with the text to create final label
+		label = box.offset(-1*options.outline/2).outline({ "width": options.outline });
+		label = label.unite(combinedText);
+	} else {
+		// Subtract text from outline to create final label
+		label = box.subtract(combinedText);
+	}
 	return reparseSVGPath(label.exportSVG().getAttribute('d'));
 }
 
