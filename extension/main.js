@@ -16,6 +16,7 @@ const setConfig = Helper.setConfig;
 const getConfig = Helper.getConfig;
 const paper = instance.paper;
 var opentypeFontCache = new Array();
+const presetPlaceholder = '- no presets -';
 
 if(extensionId != defaultExtensionId) {
 	// Display the extensionId in the title to avoid confusion when multiple instances are installed
@@ -83,11 +84,11 @@ var aboutdlg = api('createDialog', {
 	]
 });
 
-var deleteokdlg = api('createDialog', {
-	title: `${manifest.name} - Delete Settings`,
+var presetDeleteDlg = api('createDialog', {
+	title: `${manifest.name} - Delete Preset`,
     content : `
     <div style="padding: 8px; text-align: center">
-	Are you sure you want to delete this setting ?
+	Are you sure you want to delete this preset?
     </div>
 `,
 	width : 320,
@@ -98,8 +99,8 @@ var deleteokdlg = api('createDialog', {
 		{
 			text : 'Yes',
 			cmd : createCommand(()=>{ 
-				removeSelectedSetting();
-				deleteokdlg.dialog('close');
+				deletePreset();
+				presetDeleteDlg.dialog('close');
 			})
 		},
 		{
@@ -109,14 +110,14 @@ var deleteokdlg = api('createDialog', {
 	]
 });
 
-var storesavedlg = api('createDialog', {
-	title: `${manifest.name} - Store Label Settings`,
+var presetSaveDlg = api('createDialog', {
+	title: `${manifest.name} - Store Label Presets`,
     content : `
     <div style="padding: 8px; text-align: center">
 		<fieldset>
 			<div class="grid">
-			    <label for="extension-${extensionId}-savename" class="i18n">New Save Name</label>
-				<input type="text" id="extension-${extensionId}-savename" value="" placeholder="Label Name" />
+			    <label for="extension-${extensionId}-savename" class="i18n">Preset Name</label>
+				<input type="text" id="extension-${extensionId}-savename" value="" placeholder="Name" />
 			</div>
 		</fieldset>
     </div>
@@ -129,9 +130,8 @@ var storesavedlg = api('createDialog', {
 		{
 			text : 'Save',
 			cmd : createCommand(()=>{ 
-				saveNewSettings($(`#extension-${extensionId}-savename`).val());
-				storesavedlg.dialog('close');
-				loadStoredSettingsIntoSelect();
+				savePreset($(`#extension-${extensionId}-savename`).val());
+				presetSaveDlg.dialog('close');
 			})
 		},
 		{
@@ -140,6 +140,33 @@ var storesavedlg = api('createDialog', {
 		}
 	]
 });
+
+const cmdSavePreset = createCommand(()=>{
+	// Open save dilaog and prefill the name with the current selected preset name
+	presetSaveDlg.dialog('open');
+	let selectedPreset = $(`#extension-${extensionId}-presets`).val();
+	if(selectedPreset && selectedPreset != presetPlaceholder) {
+		$(`#extension-${extensionId}-savename`).val(selectedPreset);
+	} else {
+		$(`#extension-${extensionId}-savename`).val('');
+	}
+});
+
+const cmdLoadPreset = createCommand(()=>{
+	// Load the selected preset into the dialog
+	let presetName = $(`#extension-${extensionId}-presets`).val();
+	if(presetName) {
+		loadPreset(presetName);
+		previewLabel();
+	}
+});
+
+const cmdDeletePreset = createCommand(()=>{
+	// Open delete confirmation dialog
+	presetDeleteDlg.dialog('open');
+});
+
+
 
 var labeldlg = api('createDialog', {
 	title: `${manifest.name}`,
@@ -165,18 +192,23 @@ var labeldlg = api('createDialog', {
 	}	  
 	#extension-${extensionId}-dlg select {
         width: fit-content;
+		margin: 1px 0px;
     }
+	#extension-${extensionId}-dlg .l-btn-danger {
+    	filter: hue-rotate(210deg) saturate(2.5);
+	}
 	</style>
 	<div id="extension-${extensionId}-dlg">
 		<fieldset>
-			<legend class="i18n">Stored</legend>
+			<legend class="i18n">Stored Presets</legend>
 			<div>
-				<select id="extension-${extensionId}-stored">
-					<option class="default" value='{"shape-left":"(","text":"GND","shape-right":")","font":"Liberation Sans Bold","size":"9","padding-y":"1","padding-x":"0","width":"0","textalign":"left"}'>Default</option>					
+				<select id="extension-${extensionId}-presets" style="max-width:220px">
 				</select>
-				<input type="button" id="extension-${extensionId}-storedupdate" value="=" title="Update this stored setting from current values"/>
-				<input type="button" id="extension-${extensionId}-storedsave" value="+" title="Save current values a new stored setting" />
-				<input type="button" id="extension-${extensionId}-storeddelete" value="x" title="Delete this stored setting" style="background-color:red;color: white;font-weight: bold;border: 2px solid black;" />
+				<div>
+					<a class="l-btn" cmd="${cmdLoadPreset}"><span class="l-btn-left"><span class="l-btn-text">Load</span></span></a>
+					<a class="l-btn" cmd="${cmdSavePreset}"><span class="l-btn-left"><span class="l-btn-text">Save</span></span></a>
+					<a class="l-btn l-btn-danger" cmd="${cmdDeletePreset}"><span class="l-btn-left"><span class="l-btn-text">Delete</span></span></a>
+				</div>
 			</div>
 		</fieldset>
 		<fieldset>
@@ -207,7 +239,7 @@ var labeldlg = api('createDialog', {
 			<legend><span class="i18n">Options</span> <span class="i18n">[0.25mm / 0.01 inch]</span></legend>
 			<div class="grid">
 				<label for="extension-${extensionId}-font" class="i18n">Font</label>
-				<select id="extension-${extensionId}-font"></select>
+				<select id="extension-${extensionId}-font" style="max-width:100px"></select>
 			</div>
 			<div class="grid">
 			    <label for="extension-${extensionId}-size" class="i18n">Font-Size</label>
@@ -252,19 +284,11 @@ var labeldlg = api('createDialog', {
 });
 
 // Add Event-Listeners to GUI
-document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select,button').forEach((el)=>{
-	
+document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select').forEach((el)=>{	
 	el.addEventListener('change',(e)=>{
-		if ( el.id == `extension-${extensionId}-stored` ) {
-			restoreSelectionValues();
-			previewLabel();
-		}
-		else {
-			previewLabel();	
-			setConfig(el.id,$('#'+el.id).val());
-		}
+		previewLabel();
+		setConfig(el.id,$('#'+el.id).val());
 	});
-
 	el.addEventListener('keypress',(e)=>{
 		if(e.key=='Enter') {
 			$(`#extension-${extensionId}-text`).select();
@@ -272,25 +296,6 @@ document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,
 			placeLabel();
 		}
 	});
-
-	if ( el.type == "button" ) {
-		if ( el.id == `extension-${extensionId}-storeddelete`) {
-			el.addEventListener('click',(e)=>{				
-				deleteokdlg.dialog('open');	
-			});
-		}
-		else if ( el.id == `extension-${extensionId}-storedsave`){
-			el.addEventListener('click',(e)=>{
-				storesavedlg.dialog('open');
-			});
-		}
-		else if ( el.id == `extension-${extensionId}-storedupdate`){
-			el.addEventListener('click',(e)=>{
-				var dropdown = $(`#extension-${extensionId}-stored`);
-				saveNewSettings(dropdown.find(":selected").text());
-			});
-		}
-	}
 });
 
 loadBundledFonts();
@@ -299,10 +304,88 @@ initDialog();
 Helper.checkUpdate();
 setTimeout(updateFontsCache,1e3); // Files aren't always available right away, so reload later to be safe
 
+// Migrate presets from 1.2-1.3 format to 1.4 format
+if(window.localStorage.getItem(`extension.${extensionId}.storedconfig`)) {
+	console.log(`Migrating stored presets from 1.2-1.3 format to 1.4 format for extension ${extensionId}`);
+	let oldPresets = JSON.parse(window.localStorage.getItem(`extension.${extensionId}.storedconfig`));
+	let presets = getConfig('presets', {});
+	Object.keys(oldPresets).forEach((name)=>{
+		console.log(`Migrating preset "${name}"`);
+		presets[name] = JSON.parse(oldPresets[name]);
+	});
+	setConfig('presets', presets);
+	window.localStorage.removeItem(`extension.${extensionId}.storedconfig`);
+	reloadPresetList();
+}
 
 /*
 	Functions
 */
+function savePreset(name) {
+	name = name.trim();
+	if(!name || name == presetPlaceholder) {
+		$.messager.error('Please enter a name for the preset!');
+		return;
+	}
+	let presets = getConfig('presets', {});
+	presets[name] = {};
+	document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select').forEach((el)=>{
+		if(el.id.endsWith('-presets')) return; // skip the preset dropdown itself
+		let propName = el.id.replace(`extension-${extensionId}-`,"");
+		presets[name][propName] = $('#'+el.id).val();
+	});
+	setConfig('presets', presets);
+	reloadPresetList();
+	setActivePreset(name);
+}
+
+function loadPreset(name) {
+	let presets = getConfig('presets', {});
+	let preset = presets[name];
+	if(!preset) {
+		$.messager.error(`Preset "${name}" not found or not saved yet!`);
+		return;
+	}
+	document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select').forEach((el)=>{
+		let propName = el.id.replace(`extension-${extensionId}-`,"");
+		if(preset.hasOwnProperty(propName)) {
+			$('#'+el.id).val(preset[propName]);
+		}
+	});
+}
+
+function deletePreset(name) {
+	if(!name) name = $(`#extension-${extensionId}-presets`).val();
+	let presets = getConfig('presets', {});
+	delete presets[name];
+	setConfig('presets', presets);
+	reloadPresetList();
+}
+
+function reloadPresetList() {
+	let presets = getConfig('presets', {});
+	let dropdown = $(`#extension-${extensionId}-presets`);
+	let selected = dropdown.val();
+	if(!presets || Object.keys(presets).length == 0) presets = { [presetPlaceholder]: {} };
+	if(!selected || !presets.hasOwnProperty(selected)) selected = Object.keys(presets)[0] || '';
+	dropdown.find('option').remove();
+	Object.keys(presets).sort().forEach((name)=>{
+		dropdown.append(
+			$('<option>', {
+				"value": name,
+				"title": name,
+				"text": name
+			})
+		);
+	});
+	dropdown.val(selected);
+}
+
+function setActivePreset(name) {
+	let dropdown = $(`#extension-${extensionId}-presets`);
+	dropdown.val(name);
+}
+
 function getFontName(font) {
 	// opentype.js changed the layout of font.names in v1.3.4:
 	// old: names.fullName.en   new: names.windows.fullName.en (+ macintosh/unicode)
@@ -331,65 +414,6 @@ function parseFont(buffer, label) {
 		console.error(`Font "${label}" could not be parsed: ${error}`);
 		return null;
 	}
-}
-
-function removeSelectedSetting() {
-	var dropdown = $(`#extension-${extensionId}-stored`);
-	var dropdownSelectedText = dropdown.find(":selected").text();
-	Helper.setStoredConfig(dropdownSelectedText,null);
-	loadStoredSettingsIntoSelect();
-}
-
-function restoreSelectionValues() {
-	
-	var dropdown = $(`#extension-${extensionId}-stored`);
-	var dropdownSelectedText = dropdown.find(":selected").text() || 'Default';
-	var storedConfig = Helper.getAllStoredConfig();
-	
-	var jp = {};
-	if ( dropdownSelectedText != "" ) jp = JSON.parse(storedConfig[dropdownSelectedText]);
-	
-	$.each( jp, function (a,b) { 
-		$(`#extension-${extensionId}-` + a).val(b);
-	});
-	
-}
-
-function loadStoredSettingsIntoSelect() {
-// load stored config from system and populate the dropdown
-
-	var storedConfig = Helper.getAllStoredConfig();
-	var dropdown = $(`#extension-${extensionId}-stored`);
-	var dropdownSelectedText = dropdown.find(":selected").text();
-
-	dropdown.find('option').remove();
-
-	$.each(storedConfig, function (key,value) {
-		dropdown.append(
-			$('<option>', {
-			"value": value,
-			"text": key
-			})
-		);
-	});
-	
-	dropdown.val(dropdownSelectedText);
-}
-
-function saveNewSettings(name) {
-// create a new stored config based on current values
-	
-	var jsonSave = {};	
-	
-	document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select').forEach((el)=>{
-		if ( (`|extension-${extensionId}-stored|extension-${extensionId}-storedsave|extension-${extensionId}-storeddelete|extension-${extensionId}-storedupdate|`).indexOf('|' + el.id + '|') == -1 ) {
-			var propName = el.id.replace(`extension-${extensionId}-`,"");
-			jsonSave[propName] = $('#'+el.id).val();
-		}
-
-	});
-	Helper.setStoredConfig(name,JSON.stringify(jsonSave));
-
 }
 
 function loadBundledFonts() {
@@ -426,12 +450,13 @@ function updateFontsCache() {
 }
 
 function initDialog() {
+	// Restore Preset dropdown values from localStorage
+	reloadPresetList();
 	// Restore Dialog values from localStorage
 	document.querySelector(`#extension-${extensionId}-dlg`).querySelectorAll('input,select').forEach((el)=>{
 		if(v = getConfig(el.id,false)) $('#'+el.id).val(v);
 	})
-	loadStoredSettingsIntoSelect();
-	restoreSelectionValues();
+	
 }
 
 function getLabelOptions() {
