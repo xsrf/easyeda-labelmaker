@@ -21,7 +21,7 @@ Labels are placed to the currently active pcb layer. You can change the active P
 Presets allows you to save and load your favourite settings.
 Recall the selected preset using "Load" and save the current settings as the selected or a new preset using "Save".
 
-*Note:* Presets are stored within the local browser only.
+Presets are stored within the local browser only. You can import/export presets using the "Import/Export Presets" option in the menu.
 
 
 ### Options

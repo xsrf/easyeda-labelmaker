@@ -44,6 +44,11 @@ api('createToolbarButton', {
 			cmd: createCommand(()=>{ labeldlg.dialog('close'); updateFontsCache(); }),
 			title: 'Rebuild the Fonts Cache - required after adding Fonts to EasyEDA',
 		},
+		{
+			text: "Import/Export Presets",
+			cmd: createCommand(()=>{ presetImportExportDlg.dialog('open'); }),
+			title: 'Import/Export your Label Presets as JSON file',
+		},
 		{},
 		{
 			text: "Visit GitHub Page",
@@ -141,6 +146,106 @@ var presetSaveDlg = api('createDialog', {
 	]
 });
 
+const cmdExportPreset = createCommand(()=>{
+	// Export all presets as JSON file
+	const presets = getConfig('presets', {});
+	const now = new Date();
+	const pad = value => String(value).padStart(2, '0');
+	const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+	const blob = new Blob([JSON.stringify(presets, null, 2)], { type: 'application/json' });
+	const downloadUrl = URL.createObjectURL(blob);
+	const link = document.createElement('a');
+	link.href = downloadUrl;
+	link.download = `labelmaker-presets_${timestamp}.json`;
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+});
+
+const cmdImportPreset = createCommand(()=>{
+	// Import all presets from JSON file
+	$(`#extension-${extensionId}-preset-import-file`).off('change').on('change', function(event) {
+		const fileInput = document.getElementById(`extension-${extensionId}-preset-import-file`);
+		if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+			$.messager.error('Please select a JSON file to import presets from!');
+			return;
+		}
+		// Merge imported presets with existing ones, overwriting any with the same name
+		let presets = getConfig('presets', {});
+		const file = fileInput.files[0];
+		const reader = new FileReader();
+		reader.onload = function(event) {
+			try {
+				let importedPresets = JSON.parse(event.target.result);
+				let importedCount = 0;
+				Object.keys(importedPresets).forEach((name) => {
+					if (
+						typeof importedPresets[name] === 'object' 
+						&& importedPresets[name] !== null
+						&& (
+							importedPresets[name].hasOwnProperty('text')
+							|| importedPresets[name].hasOwnProperty('font')
+							|| importedPresets[name].hasOwnProperty('size')
+							|| importedPresets[name].hasOwnProperty('shape-left')
+							|| importedPresets[name].hasOwnProperty('shape-right')
+							|| importedPresets[name].hasOwnProperty('padding-x')
+							|| importedPresets[name].hasOwnProperty('padding-y')
+							|| importedPresets[name].hasOwnProperty('width')
+						)
+					) {
+						importedCount++;
+						presets[name] = importedPresets[name];
+					}
+				});
+				if (importedCount === 0) {
+					throw new Error('Invalid JSON structure');
+					return;
+				}
+				setConfig('presets', presets);
+				reloadPresetList();
+				$.messager.info(`${importedCount} Presets imported successfully!`);
+			} catch (error) {
+				$.messager.error('Error parsing imported JSON file!');
+			}
+		};
+		reader.readAsText(file);
+	});
+	$(`#extension-${extensionId}-preset-import-file`).val('');
+	$(`#extension-${extensionId}-preset-import-file`).click();
+});
+
+var presetImportExportDlg = api('createDialog', {
+	title: `${manifest.name} - Import/Export Presets`,
+    content : `
+    <div class="extension-${extensionId}-dlg" style="padding: 8px;">
+		<fieldset>
+			<legend class="i18n">Import Presets</legend>
+			<input type="file" accept=".json,application/json" id="extension-${extensionId}-preset-import-file" style="display:none" />
+			<div>
+				<a class="l-btn" cmd="${cmdImportPreset}"><span class="l-btn-left"><span class="l-btn-text">Import Presets from JSON</span></span></a>
+			</div>
+		</fieldset>
+		<fieldset>
+			<legend class="i18n">Export Presets</legend>
+			<div>
+				<a class="l-btn" cmd="${cmdExportPreset}"><span class="l-btn-left"><span class="l-btn-text">Export Presets as JSON</span></span></a>
+			</div>
+		</fieldset>
+    </div>
+`,
+	width : 320,
+	modal : true,
+	collapsible: false,
+	resizable: false,
+	buttons : [
+		{
+			text : 'Close',
+			cmd : 'dialog-close'
+		}
+	]
+});
+
 const cmdSavePreset = createCommand(()=>{
 	// Open save dilaog and prefill the name with the current selected preset name
 	presetSaveDlg.dialog('open');
@@ -172,17 +277,17 @@ var labeldlg = api('createDialog', {
 	title: `${manifest.name}`,
 	content : `
 	<style>
-    #extension-${extensionId}-dlg fieldset {
+    .extension-${extensionId}-dlg fieldset {
         border: 0;
         margin-top: 4px;
     }
-    #extension-${extensionId}-dlg legend {
+    .extension-${extensionId}-dlg legend {
         border-bottom: 1px solid #eee;
         width: 100%;
         font-weight: bold;
         padding: 0px;
 	}
-	#extension-${extensionId}-dlg .grid {
+	.extension-${extensionId}-dlg .grid {
 		display: grid;
 		grid-template-columns: 120px auto;
 		gap: 4px 0px;
@@ -190,15 +295,15 @@ var labeldlg = api('createDialog', {
 		  ". .";
 		align-items: center;
 	}	  
-	#extension-${extensionId}-dlg select {
+	.extension-${extensionId}-dlg select {
         width: fit-content;
 		margin: 1px 0px;
     }
-	#extension-${extensionId}-dlg .l-btn-danger {
+	.extension-${extensionId}-dlg .l-btn-danger {
     	filter: hue-rotate(210deg) saturate(2.5);
 	}
 	</style>
-	<div id="extension-${extensionId}-dlg">
+	<div id="extension-${extensionId}-dlg" class="extension-${extensionId}-dlg">
 		<fieldset>
 			<legend class="i18n">Stored Presets</legend>
 			<div>
