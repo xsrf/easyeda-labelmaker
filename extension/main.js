@@ -327,6 +327,10 @@ var labeldlg = api('createDialog', {
 					<option value="/">/</option>
 					<option value="\\">\\</option>
 					<option value="|">|</option>
+					<option value="u">u</option>
+					<option value="n">n</option>
+					<option value="(|">(|</option>
+					<option value=")|">)|</option>
 				</select>
 				<input type="text" id="extension-${extensionId}-text" style="width:92px" placeholder="GND" value="GND">
 				<select id="extension-${extensionId}-shape-right">
@@ -337,6 +341,10 @@ var labeldlg = api('createDialog', {
 					<option value="/">/</option>
 					<option value="\\">\\</option>
 					<option value="|">|</option>
+					<option value="u">u</option>
+					<option value="n">n</option>
+					<option value="|)">|)</option>
+					<option value="|(">|(</option>
 				</select>
 			</div>
 		</fieldset>
@@ -742,6 +750,24 @@ function createLabelPath(options) {
 		box.moveTo([ shapeBounds.x_right_out , shapeBounds.y_top ]);
 		box.arcTo([ shapeBounds.x_right_in , shapeBounds.y_mid ], [ shapeBounds.x_right_out , shapeBounds.y_bottom ]);
 	}
+	if( shapeR == 'n' ) {
+		box.moveTo([ shapeBounds.x_right_in , shapeBounds.y_top ]);
+		box.arcAround([ shapeBounds.x_right_in , shapeBounds.y_mid ], 90);
+		box.lineTo([ shapeBounds.x_right_out , shapeBounds.y_bottom ]);
+	}
+	if( shapeR == 'u' ) {
+		box.moveTo([ shapeBounds.x_right_out , shapeBounds.y_top ]);
+		box.lineTo([ shapeBounds.x_right_out , shapeBounds.y_mid ]);
+		box.arcAround([ shapeBounds.x_right_in , shapeBounds.y_mid ], 90);		
+	}
+	if( shapeR == '|)' ) {
+		box.moveTo([ shapeBounds.x_right_mid , shapeBounds.y_top ]);
+		box.arcTo([ shapeBounds.x_right_out , shapeBounds.y_mid ], [ shapeBounds.x_right_mid , shapeBounds.y_bottom ]);		
+	}
+	if( shapeR == '|(' ) {
+		box.moveTo([ shapeBounds.x_right_out , shapeBounds.y_top ]);
+		box.arcTo([ shapeBounds.x_right_mid , shapeBounds.y_mid ], [ shapeBounds.x_right_out , shapeBounds.y_bottom ]);		
+	}
 	// Left Cap
 	if( shapeL == '[' || shapeL == '|' ) {
 		box.lineTo([ shapeBounds.x_left_out, shapeBounds.y_bottom ]);
@@ -772,6 +798,24 @@ function createLabelPath(options) {
 	if( shapeL == ')' ) {
 		box.lineTo([ shapeBounds.x_left_out , shapeBounds.y_bottom ]);
 		box.arcTo([ shapeBounds.x_left_in , shapeBounds.y_mid ], [ shapeBounds.x_left_out , shapeBounds.y_top ]);
+	}
+	if( shapeL == 'n' ) {
+		box.lineTo([ shapeBounds.x_left_out , shapeBounds.y_bottom ]);
+		box.lineTo([ shapeBounds.x_left_out , shapeBounds.y_mid ]);
+		box.arcAround([ shapeBounds.x_left_in , shapeBounds.y_mid ], 90);
+	}
+	if( shapeL == 'u' ) {
+		box.lineTo([ shapeBounds.x_left_in , shapeBounds.y_bottom ]);
+		box.arcAround([ shapeBounds.x_left_in , shapeBounds.y_mid ], 90);		
+		box.lineTo([ shapeBounds.x_left_out , shapeBounds.y_top ]);
+	}
+	if( shapeL == '(|' ) {
+		box.lineTo([ shapeBounds.x_left_mid , shapeBounds.y_bottom ]);
+		box.arcTo([ shapeBounds.x_left_out , shapeBounds.y_mid ], [ shapeBounds.x_left_mid , shapeBounds.y_top ]);		
+	}
+	if( shapeL == ')|' ) {
+		box.lineTo([ shapeBounds.x_left_out , shapeBounds.y_bottom ]);
+		box.arcTo([ shapeBounds.x_left_mid , shapeBounds.y_mid ], [ shapeBounds.x_left_out , shapeBounds.y_top ]);		
 	}
 	box.closePath();
 	
